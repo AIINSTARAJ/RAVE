@@ -10,9 +10,11 @@ load_dotenv()
 
 google_api_key = os.environ.get('GOOGLE_API_KEY')
 
+rave = os.environ.get('RAVE')
+
 llm = GoogleGenerativeAI(model="gemini-2.0-flash", temperature=0.1, google_api_key=google_api_key)
 
-model = GoogleGenerativeAI(model="gemini-2.0-flash", temperature=0.5, google_api_key=google_api_key)
+model = GoogleGenerativeAI(model="gemini-2.0-flash", temperature=0.5, google_api_key=rave)
 
 
 def detect_lang(text: str):
@@ -24,11 +26,14 @@ def detect_lang(text: str):
     Template = """
         Detect the language of this subtitle text {snippet}  and return ONLY a valid JSON:
         FORMAT:
-            {"lang":"<lang>","confidence":<0-1>}
+            {{"lang":"<lang>","confidence":<0-1>}}
         SAMPLE OUTPUT;
-            {"lang":"English","confidence": 0.7}
+            {{"lang":"English","confidence": 0.7}}
     """
-    prompt = PromptTemplate.from_template(Template)
+    prompt = PromptTemplate(
+        input_variables=["snippet"],
+        template= Template
+    )
     prompt = prompt.format(snippet=snippet)
 
 

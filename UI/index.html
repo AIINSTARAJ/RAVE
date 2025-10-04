@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <title> Rave </title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <link rel="stylesheet" href="index.css">
+    <link rel="stylesheet" href="{{url_for('static',filename='index.css')}}">
 </head>
 
 <body>
@@ -59,7 +59,7 @@
         </div>
     </div>
 
-    <script  src="index.js"> </script>
+    <script  src="{{url_for('static',filename='index.js')}}"> </script>
 </body>
 
 </html>
