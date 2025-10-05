@@ -1,6 +1,10 @@
 import os
+import hashlib
+import time
+
 from flask import *
 from werkzeug.utils import secure_filename
+from datetime import datetime
 
 from App.agent import *
 
@@ -58,9 +62,13 @@ def Translate():
             "error":"No Destination Language Detected"
         }), 400
 
-    safe_name = secure_filename(file.filename or "upload.srt")
+    safe_name = secure_filename(file.filename)
 
     uid = str(int(os.times()[4]*1000))
+
+    data = str(int(time.time()))
+
+    uid = hashlib.sha256(data.encode()).hexdigest()[:4]
 
     Input_name = f"{uid}_{safe_name}"
     In_path = os.path.join(InputDir, Input_name)
@@ -82,7 +90,7 @@ def Translate():
         }), 500
 
 @app.route('/download/<path:filename>', methods=['GET'])
-def download(filename):
+def download(filename): 
     safe = os.path.basename(filename)
     path = os.path.join(OutputDir, safe)
     if not os.path.exists(path):

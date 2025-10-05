@@ -1,4 +1,3 @@
-# agent.py
 import os
 import json
 import re
@@ -84,7 +83,7 @@ def translate(path: str, src: str, dst: str, out_dir: str) -> str:
 
     base = os.path.splitext(os.path.basename(path))[0]
     ext = os.path.splitext(path)[1] or ".srt"
-    output_name = f"{base}_translated_{dst}{ext}"
+    output_name = f"{base}_rave_{dst}{ext}"
     out_path = os.path.join(out_dir, output_name)
 
     with open(out_path, "w", encoding="utf-8") as f:
