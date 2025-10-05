@@ -20,6 +20,11 @@ OutputDir = os.path.join(Base, "Data", "Output")
 def index():
     return render_template('index.html')
 
+
+@app.route('/favicon.ico', methods=['GET','POST'])
+def favicon():
+    return send_from_directory("UI", path="Img/Icon.jpg")
+
 @app.route('/detect', methods=['POST'])
 def detect():
     body = request.get_json(force=True, silent=True)

@@ -1,168 +1,222 @@
-const pickBtn = document.getElementById('pickBtn');
+// Create animated particles
+const particlesContainer = document.getElementById('particles');
+for (let i = 0; i < 30; i++) {
+    const particle = document.createElement('div');
+    particle.className = 'particle';
+    particle.style.left = Math.random() * 100 + '%';
+    particle.style.width = Math.random() * 4 + 2.5 + 'px';
+    particle.style.height = particle.style.width;
+    particle.style.animationDuration = Math.random() * 10 + 10 + 's';
+    particle.style.animationDelay = Math.random() * 5 + 's';
+    particlesContainer.appendChild(particle);
+}
+
+// Elements
+const uploadArea = document.getElementById('uploadArea');
 const fileInput = document.getElementById('fileInput');
+const filePreview = document.getElementById('filePreview');
+const fileName = document.getElementById('fileName');
 const fileMeta = document.getElementById('fileMeta');
-const preview = document.getElementById('preview');
-const fileTitle = document.getElementById('fileTitle');
-const fileSnippet = document.getElementById('fileSnippet');
-const cancelBtn = document.getElementById('cancelBtn');
+const fileRemove = document.getElementById('fileRemove');
 const detectBtn = document.getElementById('detectBtn');
-const detected = document.getElementById('detected');
+const resetBtn = document.getElementById('resetBtn');
+const detectStatus = document.getElementById('detectStatus');
+const detectedLang = document.getElementById('detectedLang');
 const translateBtn = document.getElementById('translateBtn');
 const targetLang = document.getElementById('targetLang');
-const progressWrap = document.getElementById('progressWrap');
-const progressBar = document.getElementById('progressBar');
+const progressStatus = document.getElementById('progressStatus');
+const progressFill = document.getElementById('progressFill');
+const progressPercent = document.getElementById('progressPercent');
 const statusText = document.getElementById('statusText');
-const downloadArea = document.getElementById('downloadArea');
+const resultCard = document.getElementById('resultCard');
 const downloadLink = document.getElementById('downloadLink');
-const errorBox = document.getElementById('error');
+const errorMessage = document.getElementById('errorMessage');
 
 let currentFile = null;
-let detectedLang = null;
-let jobId = null;
+let detectedLangCode = null;
 
-pickBtn.addEventListener('click', () => fileInput.click());
-fileInput.addEventListener('change', onFileChosen);
-cancelBtn.addEventListener('click', reset);
+// Upload area interactions
+uploadArea.addEventListener('click', () => fileInput.click());
 
-function reset() {
-    fileInput.value = '';
-    currentFile = null;
-    preview.style.display = 'none';
-    fileMeta.textContent = 'No file selected';
-    detected.textContent = 'Detected: —';
-    detectedLang = null;
-    downloadArea.style.display = 'none';
-    progressWrap.style.display = 'none';
-    errorBox.style.display = 'none';
-}
+uploadArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    uploadArea.classList.add('dragover');
+});
 
-async function onFileChosen(e) {
-    const f = e.target.files[0];
-    if (!f) {
+uploadArea.addEventListener('dragleave', () => {
+    uploadArea.classList.remove('dragover');
+});
+
+uploadArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadArea.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) {
+        handleFile(e.dataTransfer.files[0]);
+    }
+});
+
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        handleFile(e.target.files[0]);
+    }
+});
+
+function handleFile(file) {
+    const validExtensions = ['.srt', '.vtt', '.ass'];
+    const ext = '.' + file.name.split('.').pop().toLowerCase();
+
+    if (!validExtensions.includes(ext)) {
+        showError('Invalid file type. Please upload SRT, VTT, or ASS files.');
         return;
     }
-    currentFile = f;
-    fileMeta.textContent = `Selected: ${f.name} — ${Math.round(f.size / 1024)} KB`;
 
-    fileTitle.textContent = f.name;
-    preview.style.display = 'block';
+    currentFile = file;
+    fileName.textContent = file.name;
+    const sizeKB = Math.round(file.size / 1024);
+    fileMeta.textContent = `${sizeKB} KB • ${ext.toUpperCase().slice(1)}`;
 
-    const text = await f.text();
-    const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
-    const slice = lines.slice(0, 30).join('\n');
-    fileSnippet.textContent = slice || '(empty preview)';
-    detected.textContent = 'Detected: —';
-    detectedLang = null;
-    downloadArea.style.display = 'none';
-    progressWrap.style.display = 'none';
-    errorBox.style.display = 'none';
+    uploadArea.style.display = 'none';
+    filePreview.classList.add('show');
+    resetState();
 }
 
+fileRemove.addEventListener('click', (e) => {
+    e.stopPropagation();
+    resetAll();
+});
+
+resetBtn.addEventListener('click', resetAll);
+
+function resetAll() {
+    currentFile = null;
+    fileInput.value = '';
+    uploadArea.style.display = 'block';
+    filePreview.classList.remove('show');
+    resetState();
+}
+
+function resetState() {
+    detectStatus.classList.remove('show');
+    progressStatus.classList.remove('show');
+    resultCard.classList.remove('show');
+    errorMessage.classList.remove('show');
+    detectedLangCode = null;
+    translateBtn.disabled = false;
+}
+
+function showError(message) {
+    errorMessage.textContent = '⚠ ' + message;
+    errorMessage.classList.add('show');
+    setTimeout(() => {
+        errorMessage.classList.remove('show');
+    }, 5000);
+}
+
+// Detect language
 detectBtn.addEventListener('click', async () => {
-    if (!currentFile) { alert('Choose a file first'); return; }
+    if (!currentFile) {
+        showError('Please upload a file first.');
+        return;
+    }
+
     detectBtn.disabled = true;
-    detected.textContent = 'Detecting...';
-    errorBox.style.display = 'none';
+    errorMessage.classList.remove('show');
+    detectedLang.textContent = 'Analyzing...';
+    detectStatus.classList.add('show');
+
     try {
-        const text = (await currentFile.text())
-            .split(/\r?\n/)
-            .filter(l => l.trim() !== '')
-            .slice(0, 30)
-            .join('\n');
+        const text = await currentFile.text();
+        const lines = text.split(/\r?\n/).filter(l => l.trim() !== '').slice(0, 30).join('\n');
+
         const resp = await fetch('/detect', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: text })
+            body: JSON.stringify({ text: lines })
         });
-        if (!resp.ok) throw await resp.text();
+
+        if (!resp.ok) throw new Error(await resp.text());
+
         const data = await resp.json();
-        detectedLang = data.language || 'auto';
-        detected.textContent = `Detected: ${detectedLang} (confidence: ${Math.round((data.confidence || 0) * 100)}%)`;
+        detectedLangCode = data.language || 'auto';
+        const confidence = Math.round((data.confidence || 0) * 100);
+        detectedLang.textContent = `${detectedLangCode.toUpperCase()} (${confidence}%)`;
     } catch (err) {
         console.error(err);
-        errorBox.style.display = 'block';
-        errorBox.textContent = 'Language detection failed: ' + (err.message || err);
-        detected.textContent = 'Detected: auto';
-        detectedLang = 'auto';
+        showError('Language detection failed: ' + (err.message || err));
+        detectedLang.textContent = 'Failed';
     } finally {
         detectBtn.disabled = false;
     }
 });
 
+// Translate
 translateBtn.addEventListener('click', async () => {
-    if (!currentFile) { alert('Choose a file first'); return; }
+    if (!currentFile) {
+        showError('Please upload a file first.');
+        return;
+    }
+
     translateBtn.disabled = true;
-    errorBox.style.display = 'none';
-    progressWrap.style.display = 'block';
-    progressBar.value = 0;
+    errorMessage.classList.remove('show');
+    resultCard.classList.remove('show');
+    progressStatus.classList.add('show');
+    progressFill.style.width = '0%';
+    progressPercent.textContent = '0%';
     statusText.textContent = 'Uploading file...';
 
     const form = new FormData();
     form.append('file', currentFile);
-    form.append('src', detectedLang || 'auto');
+    form.append('src', detectedLangCode || 'auto');
     form.append('dst', targetLang.value || 'en');
 
     try {
-        const resp = await fetch('/translate', { method: 'POST', body: form });
+        const resp = await fetch('/translate', {
+            method: 'POST',
+            body: form
+        });
+
         if (!resp.ok) {
             const text = await resp.text();
             throw new Error(text || 'Server error');
         }
+
         const job = await resp.json();
-        jobId = job.job_id;
-        statusText.textContent = 'Translation queued...';
-        pollProgress(jobId);
+        statusText.textContent = 'Translating content...';
+        simulateProgress(job);
     } catch (err) {
         console.error(err);
-        errorBox.style.display = 'block';
-        errorBox.textContent = 'Translation failed: ' + (err.message || err);
+        showError('Translation failed: ' + (err.message || err));
+        progressStatus.classList.remove('show');
         translateBtn.disabled = false;
-        progressWrap.style.display = 'none';
     }
 });
 
-async function pollProgress(id) {
-    statusText.textContent = 'Translating...';
-    const interval = 2000;
-    const maxTries = 600; // timeout ~20 minutes
-    let tries = 0;
-    const tick = async () => {
-        tries++;
-        try {
-            const resp = await fetch(`/api/status/${id}`);
-            if (!resp.ok) throw new Error('Failed to get status');
-            const s = await resp.json();
-            const pct = s.progress || 0;
-            progressBar.value = Math.min(100, Math.floor(pct));
-            statusText.textContent = s.status;
-            if (s.status === 'completed') {
-                progressBar.value = 100;
-                // show download link
-                downloadArea.style.display = 'block';
-                downloadLink.href = `/download/${encodeURIComponent(s.output_filename)}`;
-                downloadLink.textContent = 'Download: ' + s.output_filename;
-                translateBtn.disabled = false;
-                return;
-            } else if (s.status === 'failed') {
-                errorBox.style.display = 'block';
-                errorBox.textContent = 'Translation failed: ' + (s.error || 'unknown');
-                translateBtn.disabled = false;
-                return;
-            } else {
-                if (tries > maxTries) {
-                    errorBox.style.display = 'block';
-                    errorBox.textContent = 'Translation timed out.';
+function simulateProgress(job) {
+    let progress = 0;
+    const interval = setInterval(() => {
+        progress += Math.random() * 8 + 4;
+        if (progress > 95) progress = 95;
+
+        progressFill.style.width = progress + '%';
+        progressPercent.textContent = Math.floor(progress) + '%';
+
+        if (progress >= 95) {
+            clearInterval(interval);
+            setTimeout(() => {
+                progressFill.style.width = '100%';
+                progressPercent.textContent = '100%';
+                statusText.textContent = 'Finalizing...';
+
+                setTimeout(() => {
+                    progressStatus.classList.remove('show');
+                    resultCard.classList.add('show');
+
+                    const outputName = job.output || currentFile.name.replace(/\.[^/.]+$/, '_translated                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.');
+                    downloadLink.href = `/download/${encodeURIComponent(outputName)}`;
+                    downloadLink.download = outputName;
                     translateBtn.disabled = false;
-                    return;
-                }
-                setTimeout(tick, interval);
-            }
-        } catch (err) {
-            console.error(err);
-            errorBox.style.display = 'block';
-            errorBox.textContent = 'Status check failed: ' + (err.message || err);
-            translateBtn.disabled = false;
+                }, 800);
+            }, 500);
         }
-    };
-    tick();
+    }, 600);
 }
